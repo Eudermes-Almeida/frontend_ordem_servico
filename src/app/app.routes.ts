@@ -27,6 +27,8 @@ import { PagAcompanhamentoContatosComponent } from './PAGINAS/PROSPECCAO/pag-aco
 import { PagEtiquetaOsComponent } from './PAGINAS/ETIQUETA_OS/pag-etiqueta-os/pag-etiqueta-os.component';
 import { PagEquipamentoPublicoComponent } from './PAGINAS/EQUIPAMENTO_PUBLICO/pag-equipamento-publico/pag-equipamento-publico.component';
 import { PagClientePublicoComponent } from './PAGINAS/EQUIPAMENTO_PUBLICO/pag-cliente-publico/pag-cliente-publico.component';
+import { PagAcessosClientesComponent } from './PAGINAS/PROSPECCAO/pag-acessos-clientes/pag-acessos-clientes.component';
+import { PagAparelhoEquipeComponent } from './PAGINAS/EQUIPAMENTO_PUBLICO/pag-aparelho-equipe/pag-aparelho-equipe.component';
 import { PagWhatsappClientesComponent } from './PAGINAS/PROSPECCAO/pag-whatsapp-clientes/pag-whatsapp-clientes.component';
 
 
@@ -58,9 +60,12 @@ export const routes: Routes = [
     { path: 'prospeccao/nobreaks', component: PagProspeccaoComponent },
     { path: 'prospeccao/contatos', component: PagAcompanhamentoContatosComponent },
     { path: 'prospeccao/whatsapp', component: PagWhatsappClientesComponent },
+    { path: 'prospeccao/acessos', component: PagAcessosClientesComponent },
     { path: 'os/etiqueta/:os', component: PagEtiquetaOsComponent },
     // página pública aberta pelo QR Code da etiqueta (sem login)
     { path: 'e/:codigo', component: PagEquipamentoPublicoComponent },
+    // marca o aparelho da loja para não entrar no relatório de acessos (tem de vir antes de c/:codigo)
+    { path: 'c/equipe', component: PagAparelhoEquipeComponent },
     // página pública aberta pelo link da mensagem de WhatsApp (sem login): status das baterias do cliente
     { path: 'c/:codigo', component: PagClientePublicoComponent },
     

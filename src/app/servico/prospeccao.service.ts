@@ -2,7 +2,8 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import {
-  ClienteBateriaVencida, ContatoProspeccao, HistoricoEquipamento, LinkCliente, NobreakBateriaVencida
+  ClienteBateriaVencida, ContatoProspeccao, HistoricoEquipamento, LinkCliente, NobreakBateriaVencida,
+  RelatorioAcessos
 } from '../modelo/Prospeccao';
 
 @Injectable({
@@ -38,6 +39,11 @@ export class ProspeccaoService {
   }
 
   /** Link público fixo do cliente (criado na primeira vez): <site>/c/CODIGO */
+  /** Clientes de uma lista colada da planilha (Interação por WhatsApp), sem o filtro de bateria vencida. */
+  buscarClientesPorCodigo(codigos: number[]): Observable<ClienteBateriaVencida[]> {
+    return this.http.post<ClienteBateriaVencida[]>(this.urlServidor + 'prospeccao/clientesPorCodigo', codigos);
+  }
+
   gerarLinkCliente(codcli: number): Observable<LinkCliente> {
     return this.http.post<LinkCliente>(this.urlServidor + `prospeccao/linkCliente/${codcli}`, null);
   }
@@ -57,6 +63,12 @@ export class ProspeccaoService {
     let params = new HttpParams().set('inicio', inicio).set('fim', fim);
     if (operador) params = params.set('operador', operador);
     return this.http.get<ContatoProspeccao[]>(this.urlServidor + 'prospeccao/contatosPeriodo', { params });
+  }
+
+  /** Quem abriu o QR / link / carta e quem recebeu o WhatsApp no período (datas yyyy-MM-dd, inclusivas). */
+  relatorioAcessos(inicio: string, fim: string): Observable<RelatorioAcessos> {
+    const params = new HttpParams().set('inicio', inicio).set('fim', fim);
+    return this.http.get<RelatorioAcessos>(this.urlServidor + 'prospeccao/acessos', { params });
   }
 
   /** Todas as passagens do equipamento ao qual a OS pertence. */

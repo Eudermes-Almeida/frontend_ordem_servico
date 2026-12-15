@@ -1,0 +1,13 @@
+/* Acessos dos Clientes: só o que é próprio desta tela */
+.ac-filtros { display: grid; grid-template-columns: repeat(4, minmax(150px, 1fr)) auto; gap: 6px 16px; align-items: end; }
+.ac-check { display: flex; align-items: center; gap: 8px; height: 32px; font-size: 13px; color: var(--cc-text); cursor: pointer; white-space: nowrap; }
+.ac-check input { width: 16px; height: 16px; accent-color: #4d94ff; }
+.ac-tabela { max-height: max(200px, calc(100vh - 500px)); }
+.ac-venc { color: #ff6b6b; font-weight: 700; }
+.ac-sim { color: #34d97a; font-weight: 700; }
+.ac-nota { margin: 0; font-size: 12px; color: var(--cc-text-muted); }
+.ac-equipe { text-align: center; font-size: 14px; color: var(--cc-text); }
+.ac-equipe img { display: block; margin: 12px auto; border-radius: 8px; }
+.ac-equipe a { color: #4d94ff; overflow-wrap: anywhere; }
+@media (max-width: 1100px) { .ac-filtros { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 560px) { .ac-filtros { grid-template-columns: 1fr; } }

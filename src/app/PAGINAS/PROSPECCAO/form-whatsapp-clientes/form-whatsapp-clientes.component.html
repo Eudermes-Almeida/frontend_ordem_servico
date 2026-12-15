@@ -121,6 +121,10 @@
               <button type="button" class="cc-btn cc-btn-ghost cc-btn-sm" (click)="limparTudo()">
                 <i class="bi bi-arrow-counterclockwise"></i> Limpar
               </button>
+              <button type="button" class="cc-btn cc-btn-primary cc-btn-sm" [disabled]="carregando"
+                (click)="listaAberta = !listaAberta; listaErro = ''" title="Colar uma lista de clientes de uma planilha">
+                <i class="bi bi-clipboard-plus"></i> Carregar lista
+              </button>
               <button type="submit" class="cc-btn cc-btn-primary cc-btn-sm" [disabled]="carregando || potenciaInvalida">
                 <i class="bi bi-search"></i> Buscar
               </button>
@@ -177,6 +181,26 @@
               <span class="cc-error" *ngIf="potenciaInvalida">A mínima não pode ser maior que a máxima.</span>
             </div>
           </div>
+
+          <!-- LISTA DA PLANILHA -->
+          <div class="wz-lista" *ngIf="listaAberta">
+            <label for="listaTexto" class="cc-label"><i class="bi bi-clipboard-plus"></i> Lista de clientes da planilha</label>
+            <p class="wz-lista-ajuda">
+              No Excel, selecione as linhas da tabela (CODCLI na 1ª coluna; pode incluir NOMEFANTASIA, CONTATO e FONE),
+              copie (Ctrl+C) e cole aqui (Ctrl+V). Se a coluna FONE vier junto, o WhatsApp usado é o da planilha;
+              sem ela, o do cadastro. Os filtros acima não se aplicam à lista.
+            </p>
+            <textarea id="listaTexto" class="cc-input wz-lista-texto" [(ngModel)]="listaTexto" [ngModelOptions]="{ standalone: true }"
+              placeholder="CODCLI	NOMEFANTASIA	CONTATO	FONE&#10;1234	EMPRESA EXEMPLO	NOME DO CONTATO	37-99999-9999"></textarea>
+            <div class="cc-alerta" *ngIf="listaErro"><i class="bi bi-exclamation-triangle-fill"></i> {{ listaErro }}</div>
+            <div class="wz-acoes">
+              <span class="cc-badge" *ngIf="listaTexto">{{ listaQtLida }} cliente(s) na lista colada</span>
+              <button type="button" class="cc-btn cc-btn-ghost cc-btn-sm" (click)="listaAberta = false">Cancelar</button>
+              <button type="button" class="cc-btn cc-btn-primary cc-btn-sm" [disabled]="carregando || listaQtLida === 0" (click)="carregarLista()">
+                <i class="bi bi-check2"></i> Carregar clientes
+              </button>
+            </div>
+          </div>
         </section>
 
         <!-- ENVIO -->
@@ -223,7 +247,10 @@
         <!-- RESULTADO -->
         <section class="cc-card" *ngIf="pesquisou">
           <div class="cc-card-title cc-title-row">
-            <span><i class="bi bi-people"></i> Clientes encontrados</span>
+            <span>
+              <i class="bi bi-people"></i>
+              {{ origem === 'lista' ? 'Clientes da lista (planilha)' : 'Clientes encontrados' }}
+            </span>
             <div class="cc-card-actions" *ngIf="linhas.length > 0">
               <label for="ordenacao" class="cc-ordenar-label">Ordenar por</label>
               <select id="ordenacao" class="cc-input cc-select cc-select-sm"
@@ -231,7 +258,7 @@
                 <option value="cliente">Cliente (A–Z)</option>
                 <option value="quantidade">Mais nobreaks primeiro</option>
               </select>
-              <span class="cc-badge">{{ linhas.length }} cliente(s) · {{ linhasValidas.length }} com WhatsApp</span>
+              <span class="cc-badge">{{ linhas.length }} cliente(s) · {{ linhasValidas.length }} podem receber</span>
             </div>
           </div>
 
@@ -239,8 +266,17 @@
             <i class="bi bi-exclamation-triangle-fill"></i> {{ mensagemErro }}
           </div>
 
+          <div class="wz-lista-info" *ngIf="origem === 'lista'">
+            <i class="bi bi-info-circle"></i>
+            {{ listaComFonePlanilha }} cliente(s) com WhatsApp da planilha · Qt. nobreaks = nobreaks que o cliente vê no link.
+            <span *ngIf="qtSemNobreaks > 0">{{ qtSemNobreaks }} sem nobreaks no link (não podem ser marcados).</span>
+            <span class="wz-erro" *ngIf="listaNaoEncontrados.length > 0">
+              {{ listaNaoEncontrados.length }} código(s) não existem no cadastro: {{ listaNaoEncontrados.join(', ') }}
+            </span>
+          </div>
+
           <p class="cc-vazio" *ngIf="!mensagemErro && linhas.length === 0">
-            Nenhum cliente com nobreak de bateria vencida para os filtros escolhidos.
+            {{ origem === 'lista' ? 'Nenhum cliente da lista foi encontrado no cadastro.' : 'Nenhum cliente com nobreak de bateria vencida para os filtros escolhidos.' }}
           </p>
 
           <div class="cc-table-wrap wz-tabela" *ngIf="linhas.length > 0">
@@ -260,9 +296,9 @@
                 </tr>
               </thead>
               <tbody>
-                <tr *ngFor="let l of linhasOrdenadas" [class.cc-linha-invalida]="!l.numero" [class.wz-marcada]="l.marcado">
+                <tr *ngFor="let l of linhasOrdenadas" [class.cc-linha-invalida]="!podeMarcar(l)" [class.wz-marcada]="l.marcado">
                   <td class="wz-col-check">
-                    <input type="checkbox" class="wz-check" *ngIf="l.numero" [(ngModel)]="l.marcado" [ngModelOptions]="{ standalone: true }">
+                    <input type="checkbox" class="wz-check" *ngIf="podeMarcar(l)" [(ngModel)]="l.marcado" [ngModelOptions]="{ standalone: true }">
                   </td>
                   <td><span class="cc-cod">{{ l.c.codcli }}</span></td>
                   <td class="cc-col-cliente" [title]="l.c.fantasia + ' / ' + l.c.rzsocial">{{ l.c.fantasia }}</td>
@@ -270,10 +306,15 @@
                   <td>
                     <ng-container *ngIf="l.numero; else semNumero">{{ numeroFormatado(l.numero) }}</ng-container>
                     <ng-template #semNumero>
-                      <span class="cc-tag" [title]="l.c.whatsapp ? 'Cadastrado: ' + l.c.whatsapp : 'Campo Whatsapp vazio no cadastro'">sem WhatsApp</span>
+                      <span class="cc-tag" [title]="l.c.whatsapp ? 'Informado: ' + l.c.whatsapp : 'Campo Whatsapp vazio no cadastro'">sem WhatsApp</span>
                     </ng-template>
                   </td>
-                  <td class="cc-num cc-meses">{{ l.c.qtNobreaks }}</td>
+                  <td class="cc-num cc-meses">
+                    <ng-container *ngIf="l.c.qtNobreaks > 0; else semNobreaks">{{ l.c.qtNobreaks }}</ng-container>
+                    <ng-template #semNobreaks>
+                      <span class="cc-tag" title="Nenhum nobreak com manutenção nos últimos 6 anos: o link abriria a página vazia">sem nobreaks no link</span>
+                    </ng-template>
+                  </td>
                   <td>
                     <span class="wz-enviado" *ngIf="l.enviado"><i class="bi bi-check2-all"></i> agora</span>
                     <span *ngIf="!l.enviado && l.c.ultimoWhatsapp" [title]="l.c.ultimoWhatsappOperador || ''">

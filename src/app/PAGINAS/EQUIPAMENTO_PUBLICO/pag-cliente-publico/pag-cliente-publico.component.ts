@@ -2,6 +2,7 @@ import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute } from '@angular/router';
 import { EtiquetaService } from '../../../servico/etiqueta.service';
+import { AcessoService } from '../../../servico/acesso.service';
 import { FrotaCliente } from '../../../modelo/Etiqueta';
 import { FrotaNobreaksComponent } from '../../FROTA_NOBREAKS/frota-nobreaks/frota-nobreaks.component';
 
@@ -9,6 +10,7 @@ import { FrotaNobreaksComponent } from '../../FROTA_NOBREAKS/frota-nobreaks/frot
  * Página pública aberta pelo link da mensagem de WhatsApp (sem login).
  * Rota: /c/:codigo  (código fixo por cliente, tabela CLIENTE_LINK)
  * Abre direto no "Status baterias de TODOS nobreaks do cliente". Nunca mostra valores.
+ * ?o=carta no fim do link = QR Code da mala direta (só muda a origem no relatório de acessos).
  */
 @Component({
   selector: 'app-pag-cliente-publico',
@@ -25,7 +27,8 @@ export class PagClientePublicoComponent implements OnInit {
   naoEncontrado = false;
   erro = false;
 
-  constructor(private route: ActivatedRoute, private servico: EtiquetaService) { }
+  constructor(private route: ActivatedRoute, private servico: EtiquetaService,
+              private acesso: AcessoService) { }
 
   ngOnInit(): void {
     const codigo = this.route.snapshot.paramMap.get('codigo') || '';
@@ -33,6 +36,8 @@ export class PagClientePublicoComponent implements OnInit {
       next: (f) => {
         this.frota = f;
         this.carregando = false;
+        const carta = this.route.snapshot.queryParamMap.get('o') === 'carta';
+        this.acesso.registrar(codigo, carta ? 'CARTA' : 'WHATSAPP', 'BATERIAS');
       },
       error: (e) => {
         this.carregando = false;

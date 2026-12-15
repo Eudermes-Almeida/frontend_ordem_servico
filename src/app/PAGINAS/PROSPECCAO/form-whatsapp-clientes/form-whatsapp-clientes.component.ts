@@ -85,6 +85,17 @@ export class FormWhatsappClientesComponent implements OnInit, OnDestroy {
   mensagemErro = '';
   ordenacao: 'cliente' | 'quantidade' = 'cliente';
 
+  ///// LISTA DA PLANILHA (evento pontual: clientes escolhidos, sem o filtro de bateria vencida)
+  /** de onde veio a lista exibida */
+  origem: 'filtros' | 'lista' = 'filtros';
+  listaAberta = false;
+  listaTexto = '';
+  listaErro = '';
+  /** códigos colados que não existem no cadastro */
+  listaNaoEncontrados: number[] = [];
+  /** clientes em que o WhatsApp veio da planilha */
+  listaComFonePlanilha = 0;
+
   ///// ENVIO
   atendentes: string[] = [];
   operador = '';
@@ -200,6 +211,8 @@ export class FormWhatsappClientesComponent implements OnInit, OnDestroy {
     this.mensagemErro = '';
     this.prospeccaoService.buscarClientesBateriaVencida(codcli, Number(f.meses), potMin, potMax).subscribe({
       next: (dados) => {
+        this.origem = 'filtros';
+        this.listaAberta = false;
         this.linhas = (dados ?? []).map(c => ({ c, numero: numeroWhatsapp(c.whatsapp), marcado: false, enviado: false }));
         this.pesquisou = true;
         this.carregando = false;
@@ -221,6 +234,61 @@ export class FormWhatsappClientesComponent implements OnInit, OnDestroy {
     this.linhas = [];
     this.pesquisou = false;
     this.mensagemErro = '';
+    this.origem = 'filtros';
+    this.listaAberta = false;
+    this.listaTexto = '';
+    this.listaErro = '';
+    this.listaNaoEncontrados = [];
+    this.listaComFonePlanilha = 0;
+  }
+
+  // ------------------------------------------------------------ lista da planilha
+
+  /** quantos clientes o texto colado tem (mostrado antes de carregar) */
+  get listaQtLida(): number {
+    return lerListaColada(this.listaTexto).length;
+  }
+
+  /**
+   * Carrega os clientes colados da planilha (CODCLI na 1ª coluna; se vier a coluna FONE,
+   * o WhatsApp usado é o da planilha, senão o do cadastro). Não aplica o filtro de bateria vencida.
+   */
+  carregarLista(): void {
+    const itens = lerListaColada(this.listaTexto);
+    this.listaErro = '';
+    if (itens.length === 0) {
+      this.listaErro = 'Nenhum código de cliente encontrado. Copie na planilha a coluna CODCLI (pode copiar a tabela inteira) e cole aqui.';
+      return;
+    }
+    const fonePlanilha = new Map(itens.map(i => [i.codcli, i.fone]));
+    this.carregando = true;
+    this.mensagemErro = '';
+    this.prospeccaoService.buscarClientesPorCodigo(itens.map(i => i.codcli)).subscribe({
+      next: (dados) => {
+        const lista = dados ?? [];
+        const achados = new Set(lista.map(c => c.codcli));
+        this.listaNaoEncontrados = itens.map(i => i.codcli).filter(cod => !achados.has(cod));
+        this.listaComFonePlanilha = 0;
+        this.linhas = lista.map(c => {
+          const fone = fonePlanilha.get(c.codcli);
+          if (fone) {
+            c.whatsapp = fone;
+            this.listaComFonePlanilha++;
+          }
+          return { c, numero: numeroWhatsapp(c.whatsapp), marcado: false, enviado: false };
+        });
+        this.origem = 'lista';
+        this.listaAberta = false;
+        this.pesquisou = true;
+        this.carregando = false;
+      },
+      error: (erro) => {
+        this.carregando = false;
+        this.listaErro = typeof erro?.error === 'string' && erro.error
+          ? erro.error
+          : 'Erro ao consultar o servidor. Verifique se o backend está rodando.';
+      }
+    });
   }
 
   get linhasOrdenadas(): LinhaCliente[] {
@@ -235,12 +303,24 @@ export class FormWhatsappClientesComponent implements OnInit, OnDestroy {
 
   // ------------------------------------------------------------ marcação
 
+  /**
+   * Pode receber a mensagem: tem WhatsApp e tem nobreak na página do link
+   * (sem nobreak o link abriria a página vazia — acontece com clientes da lista da planilha).
+   */
+  podeMarcar(l: LinhaCliente): boolean {
+    return !!l.numero && l.c.qtNobreaks > 0;
+  }
+
   get linhasValidas(): LinhaCliente[] {
-    return this.linhas.filter(l => l.numero);
+    return this.linhas.filter(l => this.podeMarcar(l));
   }
 
   get marcados(): LinhaCliente[] {
-    return this.linhas.filter(l => l.marcado && l.numero);
+    return this.linhas.filter(l => l.marcado && this.podeMarcar(l));
+  }
+
+  get qtSemNobreaks(): number {
+    return this.linhas.filter(l => l.c.qtNobreaks === 0).length;
   }
 
   get qtNobreaksMarcados(): number {
@@ -517,6 +597,8 @@ export class FormWhatsappClientesComponent implements OnInit, OnDestroy {
  * Número do cadastro -> formato do wa.me (55 + DDD + número), ou null se não dá para usar.
  * O campo às vezes tem mais de um número ("37 3212-6708 / 37 99999-9999"): prefere o celular
  * (DDD + 9 + 8 dígitos); se não houver, o primeiro número com DDD.
+ * Celular antigo de 8 dígitos (começa com 6 a 9, ex.: 37 9999-9999) ganha o 9 na frente:
+ * sem ele o wa.me não encontra o contato. O cadastro não é alterado.
  */
 export function numeroWhatsapp(campo: string | null | undefined): string | null {
   if (!campo) return null;
@@ -525,11 +607,35 @@ export function numeroWhatsapp(campo: string | null | undefined): string | null 
     let d = parte.replace(/\D/g, '');
     if (d.startsWith('0')) d = d.replace(/^0+/, '');          // 0 37 ... / 0xx
     if (d.length >= 12 && d.startsWith('55')) d = d.substring(2);
+    if (d.length === 10 && /[6-9]/.test(d.charAt(2))) d = d.substring(0, 2) + '9' + d.substring(2);
     if (d.length === 10 || d.length === 11) numeros.push(d);  // DDD + 8 ou 9 dígitos
   }
   const celular = numeros.find(d => d.length === 11 && d.charAt(2) === '9');
   const escolhido = celular ?? numeros[0];
   return escolhido ? '55' + escolhido : null;
+}
+
+/**
+ * Texto colado da planilha -> clientes (sem repetir, na ordem colada).
+ * Cada linha: CODCLI na 1ª coluna (linhas que não começam com número, como o cabeçalho, são ignoradas);
+ * o telefone é a última coluna da linha que tem um número de WhatsApp válido (null = usa o cadastro).
+ * Também aceita só códigos separados por vírgula/espaço numa linha.
+ */
+export function lerListaColada(texto: string): { codcli: number; fone: string | null }[] {
+  const itens = new Map<number, string | null>();
+  for (const linha of (texto || '').split(/\r?\n/)) {
+    const celulas = linha.split(/\t|;/).map(c => c.trim()).filter(c => c.length > 0);
+    if (celulas.length === 0) continue;
+    if (celulas.length === 1 && /^\d+([\s,]+\d+)+$/.test(celulas[0])) {
+      celulas[0].split(/[\s,]+/).forEach(cod => { if (!itens.has(Number(cod))) itens.set(Number(cod), null); });
+      continue;
+    }
+    if (!/^\d{1,9}$/.test(celulas[0])) continue;
+    const codcli = Number(celulas[0]);
+    const fone = celulas.slice(1).reverse().find(c => numeroWhatsapp(c) !== null) ?? null;
+    if (!itens.has(codcli)) itens.set(codcli, fone);
+  }
+  return [...itens.entries()].map(([codcli, fone]) => ({ codcli, fone }));
 }
 
 /** Date -> yyyy-MM-dd no fuso local */

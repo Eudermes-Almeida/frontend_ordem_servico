@@ -2,6 +2,7 @@ import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute } from '@angular/router';
 import { EtiquetaService } from '../../../servico/etiqueta.service';
+import { AcessoService } from '../../../servico/acesso.service';
 import { EquipamentoPublico, FrotaCliente, PassagemPublica, SituacaoBanco } from '../../../modelo/Etiqueta';
 import { FrotaNobreaksComponent } from '../../FROTA_NOBREAKS/frota-nobreaks/frota-nobreaks.component';
 import { LegendaBateriaComponent } from '../../FROTA_NOBREAKS/legenda-bateria/legenda-bateria.component';
@@ -38,7 +39,8 @@ export class PagEquipamentoPublicoComponent implements OnInit {
   /** acordeão exclusivo: no máximo um painel aberto (null = página abre só com os dois botões) */
   painel: 'historico' | 'frota' | null = null;
 
-  constructor(private route: ActivatedRoute, private servico: EtiquetaService) { }
+  constructor(private route: ActivatedRoute, private servico: EtiquetaService,
+              private acesso: AcessoService) { }
 
   ngOnInit(): void {
     const codigo = this.route.snapshot.paramMap.get('codigo') || '';
@@ -50,6 +52,7 @@ export class PagEquipamentoPublicoComponent implements OnInit {
         this.dados = d;
         this.carregando = false;
         this.carregarFrota();
+        this.acesso.registrar(codigo, 'ETIQUETA', this.painel === 'frota' ? 'BATERIAS' : 'PAGINA');
       },
       error: (e) => {
         this.carregando = false;
@@ -62,12 +65,15 @@ export class PagEquipamentoPublicoComponent implements OnInit {
   /** botão verde "Histórico do nobreak lido no QR Code" */
   alternarHistorico(): void {
     this.painel = this.painel === 'historico' ? null : 'historico';
+    if (this.painel) this.acesso.registrar(this.codigo, 'ETIQUETA', 'HISTORICO');
   }
 
   /** botão laranja (componente da frota) abriu/fechou: abrir um fecha o outro */
   aoAlternarFrota(aberta: boolean): void {
-    if (aberta) this.painel = 'frota';
-    else if (this.painel === 'frota') this.painel = null;
+    if (aberta) {
+      this.painel = 'frota';
+      this.acesso.registrar(this.codigo, 'ETIQUETA', 'BATERIAS');
+    } else if (this.painel === 'frota') this.painel = null;
   }
 
   /** "nobreak" quando for nobreak; nos demais aparelhos (monitor, estabilizador) "equipamento" */

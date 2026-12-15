@@ -164,6 +164,51 @@ export interface ClienteBateriaVencida {
   ultimoWhatsappOperador: string | null;
 }
 
+/** Relatório "Acessos dos Clientes": um cliente no período (datas yyyy-MM-ddTHH:mm). */
+export interface AcessoCliente {
+  codcli: number;
+  fantasia: string;
+  contato: string;
+  whatsapp: string;
+  primeiroAcesso: string;
+  ultimoAcesso: string;
+  /** visitas (recarregar em até 30 min não conta de novo) */
+  acessos: number;
+  acessosEtiqueta: number;
+  acessosWhatsapp: number;
+  acessosCarta: number;
+  abriuHistorico: number;
+  abriuBaterias: number;
+  nobreaks: number;
+  vencidos: number;
+  atencao: number;
+}
+
+/** Cliente que recebeu a mensagem "Interação por WhatsApp" no período. */
+export interface EnvioSemAcesso {
+  codcli: number;
+  fantasia: string;
+  contato: string;
+  whatsapp: string;
+  envios: number;
+  ultimoEnvio: string;
+  operador: string;
+  /** null = não abriu o link */
+  abriuEm: string | null;
+  /** enviado antes de o sistema começar a registrar os acessos */
+  antesDoRegistro: boolean;
+  nobreaks: number;
+  vencidos: number;
+  atencao: number;
+}
+
+export interface RelatorioAcessos {
+  registroDesde: string;
+  urlEquipe: string;
+  acessos: AcessoCliente[];
+  envios: EnvioSemAcesso[];
+}
+
 /** Link público fixo do cliente: <site>/c/CODIGO */
 export interface LinkCliente {
   codcli: number;
